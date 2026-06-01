@@ -207,3 +207,242 @@ UNLOCK TABLES;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
 -- Dump completed on 2026-05-29  9:28:24
+
+
+C:\Users\CVR>mysql -u root -p
+Enter password: ******
+Welcome to the MySQL monitor.  Commands end with ; or \g.
+Your MySQL connection id is 19
+Server version: 8.0.46 MySQL Community Server - GPL
+
+Copyright (c) 2000, 2026, Oracle and/or its affiliates.
+
+Oracle is a registered trademark of Oracle Corporation and/or its
+affiliates. Other names may be trademarks of their respective
+owners.
+
+Type 'help;' or '\h' for help. Type '\c' to clear the current input statement.
+
+mysql> select * from events;
+ERROR 1046 (3D000): No database selected
+mysql> use sampledb;
+Database changed
+mysql> select * from events;
++----------+-------------------------------+--------------------------------------+-------------+---------------------+---------------------+-----------+--------------+
+| event_id | title                         | description                          | city        | start_date          | end_date            | status    | organizer_id |
++----------+-------------------------------+--------------------------------------+-------------+---------------------+---------------------+-----------+--------------+
+|        1 | tech innovators meetup        | a meetup for tech enthusiasts        | new york    | 2025-06-10 10:00:00 | 2025-06-10 16:00:00 | upcoming  |            1 |
+|        2 | ai & ml conference            | conference on ai and ml advancements | chicago     | 2025-05-15 09:00:00 | 2025-05-15 17:00:00 | completed |            3 |
+|        3 | frontend development bootcamp | hands-on training on frontend tech   | los angeles | 2025-07-01 10:00:00 | 2025-07-03 16:00:00 | upcoming  |            2 |
++----------+-------------------------------+--------------------------------------+-------------+---------------------+---------------------+-----------+--------------+
+3 rows in set (0.02 sec)
+
+mysql> select e.event_id,e.title from events e join registrations r on e.event_id=r.event_id join feedback f on r.event_id=f.event_id not in(select f.event_id from feedback f);
+Empty set (0.01 sec)
+
+mysql> select e.event_id from events e join registrations r on e.event_id=r.event_id join feedback f on r.event_id=f.event_id not in(select f.event_id from feedback f);
+Empty set (0.00 sec)
+
+mysql> select e.event_id from events e join registrations r on e.event_id=r.event_id join feedback f on r.event_id=f.event_id where e.event_id not in(select f.event_id from feedback f);
+Empty set (0.00 sec)
+
+mysql> select e.event_id,e.title from events e where e.event_id not in (select f.event_if from feedback f);
+ERROR 1054 (42S22): Unknown column 'f.event_if' in 'field list'
+mysql> select e.event_id,e.title from events e where e.event_id not in (select f.event_id from feedback f);
++----------+-------------------------------+
+| event_id | title                         |
++----------+-------------------------------+
+|        3 | frontend development bootcamp |
++----------+-------------------------------+
+1 row in set (0.00 sec)
+
+mysql> select registration_date, count(user_id) as new_users
+    -> from users
+    -> where registration_date >= curdate() - interval 7 day
+    -> group by registration_date
+    -> order by registration_date;
+Empty set (0.01 sec)
+
+mysql> select registration_date, count(user_id) as new_users from users;
+ERROR 1140 (42000): In aggregated query without GROUP BY, expression #1 of SELECT list contains nonaggregated column 'sampledb.users.registration_date'; this is incompatible with sql_mode=only_full_group_by
+mysql> select registration_date, count(user_id) as new_users from users group by registration_date;
++-------------------+-----------+
+| registration_date | new_users |
++-------------------+-----------+
+| 2024-12-01        |         1 |
+| 2024-12-05        |         1 |
+| 2024-12-10        |         1 |
+| 2025-01-15        |         1 |
+| 2025-02-01        |         1 |
++-------------------+-----------+
+5 rows in set (0.00 sec)
+
+mysql> select e.event_id, e.title, count(s.session_id) as session_count
+    -> from events e
+    -> join sessions s on e.event_id = s.event_id
+    -> group by e.event_id, e.title
+    -> having count(s.session_id) = (
+    ->     select max(session_total)
+    ->     from (
+    ->         select count(s2.session_id) as session_total
+    ->         from events e2
+    ->         join sessions s2 on e2.event_id = s2.event_id
+    ->         group by e2.event_id
+    ->     ) as subquery
+    -> );
++----------+------------------------+---------------+
+| event_id | title                  | session_count |
++----------+------------------------+---------------+
+|        1 | tech innovators meetup |             2 |
++----------+------------------------+---------------+
+1 row in set (0.01 sec)
+
+mysql> select max(count(event_id)) as count from sessions group by event_id;
+ERROR 1111 (HY000): Invalid use of group function
+mysql> select max(event_id) as count from sessions group by event_id;
++-------+
+| count |
++-------+
+|     1 |
+|     2 |
+|     3 |
++-------+
+3 rows in set (0.00 sec)
+
+mysql> select max(event_id) as count,session_id from sessions group by event_id;
+ERROR 1055 (42000): Expression #2 of SELECT list is not in GROUP BY clause and contains nonaggregated column 'sampledb.sessions.session_id' which is not functionally dependent on columns in GROUP BY clause; this is incompatible with sql_mode=only_full_group_by
+mysql> select count(event_id) as count from sessions group by event_id;
++-------+
+| count |
++-------+
+|     2 |
+|     1 |
+|     1 |
++-------+
+3 rows in set (0.00 sec)
+
+mysql> select count(event_id) as count,event_id from sessions group by event_id;
++-------+----------+
+| count | event_id |
++-------+----------+
+|     2 |        1 |
+|     1 |        2 |
+|     1 |        3 |
++-------+----------+
+3 rows in set (0.00 sec)
+
+mysql> select event_id,title where event_id in(select event_id from(select count(event_id) as count,event_id from sessions group by event_id));
+ERROR 1248 (42000): Every derived table must have its own alias
+mysql> select event_id,title where event_id in(select event_id as eve_id from(select count(event_id) as count,event_id from sessions group by event_id));
+ERROR 1248 (42000): Every derived table must have its own alias
+mysql> select eve_id,title where event_id in(select event_id as eve_id from(select count(event_id) as count,event_id from sessions group by event_id));
+ERROR 1248 (42000): Every derived table must have its own alias
+mysql> select event_id,title from events where event_id in(select event_id from events where event_id in(select count(event_id) as count,event_id from sessions group by event_id));
+ERROR 1241 (21000): Operand should contain 1 column(s)
+mysql> (select event_id from events where event_id in(select count(event_id) as count,event_id from sessions group by event_id);
+ERROR 1064 (42000): You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '' at line 1
+mysql> select event_id from events where event_id in(select count(event_id) as count,event_id from sessions group by event_id);
+ERROR 1241 (21000): Operand should contain 1 column(s)
+mysql> select f.avg(rating),f.event_id from feedback f join events e on f.event_id=e.event_id group by e.city;
+ERROR 1630 (42000): FUNCTION f.avg does not exist. Check the 'Function Name Parsing and Resolution' section in the Reference Manual
+mysql> select avg(f.rating),f.event_id from feedback f join events e on f.event_id=e.event_id group by e.city;
+ERROR 1055 (42000): Expression #2 of SELECT list is not in GROUP BY clause and contains nonaggregated column 'sampledb.f.event_id' which is not functionally dependent on columns in GROUP BY clause; this is incompatible with sql_mode=only_full_group_by
+mysql> select avg(f.rating) as avg_rating,f.event_id from feedback f join events e on f.event_id=e.event_id group by e.city order by avg_rating desc;
+ERROR 1055 (42000): Expression #2 of SELECT list is not in GROUP BY clause and contains nonaggregated column 'sampledb.f.event_id' which is not functionally dependent on columns in GROUP BY clause; this is incompatible with sql_mode=only_full_group_by
+mysql> select avg(f.rating) as avg_rating from feedback f join events e on f.event_id=e.event_id group by e.city order by avg_rating desc;
++------------+
+| avg_rating |
++------------+
+|     4.5000 |
+|     3.0000 |
++------------+
+2 rows in set (0.00 sec)
+
+mysql> select f.event_id,avg(f.rating) as avg_rating from feedback f join events e on f.event_id=e.event_id group by e.city order by avg_rating desc;
+ERROR 1055 (42000): Expression #1 of SELECT list is not in GROUP BY clause and contains nonaggregated column 'sampledb.f.event_id' which is not functionally dependent on columns in GROUP BY clause; this is incompatible with sql_mode=only_full_group_by
+mysql> select e.event_id,avg(f.rating) as avg_rating from feedback f join events e on f.event_id=e.event_id group by e.city order by avg_rating desc;
+ERROR 1055 (42000): Expression #1 of SELECT list is not in GROUP BY clause and contains nonaggregated column 'sampledb.e.event_id' which is not functionally dependent on columns in GROUP BY clause; this is incompatible with sql_mode=only_full_group_by
+mysql> select e.city, avg(f.rating) as avg_rating
+    -> from feedback f
+    -> join events e on f.event_id = e.event_id
+    -> group by e.city
+    -> order by avg_rating desc;
++----------+------------+
+| city     | avg_rating |
++----------+------------+
+| chicago  |     4.5000 |
+| new york |     3.0000 |
++----------+------------+
+2 rows in set (0.00 sec)
+
+mysql> select e.event_id,e.title from users u join registrations r on u.user_id=r.user_id join events e on e.event_id=r.event_id where e.event_id in(select count(event_id) from registrations r) order by e.event_id desc limit 3;
+Empty set (0.00 sec)
+
+mysql> select e.event_id,e.title,count(r.registration_id) as total_reg from events e join registrations r on e.event_id=r.event_id group by e.event_id,e.title order by total_reg desc;
++----------+-------------------------------+-----------+
+| event_id | title                         | total_reg |
++----------+-------------------------------+-----------+
+|        1 | tech innovators meetup        |         2 |
+|        3 | frontend development bootcamp |         2 |
+|        2 | ai & ml conference            |         1 |
++----------+-------------------------------+-----------+
+3 rows in set (0.00 sec)
+
+mysql> mysql -u root -p sampledb < my_queries.sql
+    -> ;
+ERROR 1064 (42000): You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'mysql -u root -p sampledb < my_queries.sql' at line 1
+mysql> mysql -u root -p sampledb < my_queries.sql;
+ERROR 1064 (42000): You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'mysql -u root -p sampledb < my_queries.sql' at line 1
+mysql> mysql -u root -p sampledb < my_queries.sql
+    ->
+    -> exit
+    -> ;
+ERROR 1064 (42000): You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'mysql -u root -p sampledb < my_queries.sql
+
+exit' at line 1
+mysql> exit
+Bye
+
+C:\Users\CVR>cd C:\ln\cognizant\SQL
+
+C:\ln\cognizant\SQL>mysql -u root -p sampledb < my_queries.sql
+Enter password: ******
+
+C:\ln\cognizant\SQL>tee my_queries.sql;
+'tee' is not recognized as an internal or external command,
+operable program or batch file.
+
+C:\ln\cognizant\SQL>mysql -u root -p sampledb
+Enter password: ******
+Welcome to the MySQL monitor.  Commands end with ; or \g.
+Your MySQL connection id is 21
+Server version: 8.0.46 MySQL Community Server - GPL
+
+Copyright (c) 2000, 2026, Oracle and/or its affiliates.
+
+Oracle is a registered trademark of Oracle Corporation and/or its
+affiliates. Other names may be trademarks of their respective
+owners.
+mysql> select e.event_id,e.title from events e join sessions s on e.event_id=s.event_id where e.event_id in(select e.event_id from events e join events e1 on e.event_id=e1.event_id where e.start_time=e1.start_time);
+ERROR 1054 (42S22): Unknown column 'e.start_time' in 'where clause'
+mysql> select e.event_id,e.title from events e join sessions s on e.event_id=s.event_id where s.session_id in(select s.session_id from sessions s join sessions s1 on s.session_id=s1.session_id where s.start_time=s1.start_time);
++----------+-------------------------------+
+| event_id | title                         |
++----------+-------------------------------+
+|        1 | tech innovators meetup        |
+|        1 | tech innovators meetup        |
+|        2 | ai & ml conference            |
+|        3 | frontend development bootcamp |
++----------+-------------------------------+
+4 rows in set (0.00 sec)
+
+mysql> select e.event_id,e.title from events e join sessions s on e.event_id=s.event_id where s.session_id in(select s.session_id from sessions s join sessions s1 on s.session_id=s1.session_id where s.start_time=s1.start_time and s.session_id<>s1.session_id);
+Empty set (0.00 sec)
+
+mysql> select distinct e.event_id, e.title
+    -> from events e
+    -> join sessions s on e.event_id = s.event_id
+    -> join sessions s1 on s.start_time = s1.start_time 
+    ->                  and s.session_id <> s1.session_id;
+Empty set (0.01 sec)
+
