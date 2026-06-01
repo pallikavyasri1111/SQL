@@ -446,3 +446,120 @@ mysql> select distinct e.event_id, e.title
     ->                  and s.session_id <> s1.session_id;
 Empty set (0.01 sec)
 
+mysql> select u.user_id,u.full_name,u.email,u.city from users u join registrations r on u.user_id=r.user_id where u.registration_date>curdate()-interval 30 day;
+Empty set (17.952 sec)
+
+mysql> select u.user_id,u.full_name,u.email,u.city from users u join registrations r on u.user_id=r.user_id where u.registration_date>curdate()-interval 30 day and r.user_id=null;
+Empty set (0.586 sec)
+
+mysql> select s.speaker_name,count(s.session_id) as count from sessions s join events e on e.event_id=s.event_id group by s.speaker_name order by count;
++---------------+-------+
+| speaker_name  | count |
++---------------+-------+
+| dr. tech      |     1 |
+| alice johnson |     1 |
+| bob smith     |     1 |
+| charlie lee   |     1 |
++---------------+-------+
+4 rows in set (2 min 31.664 sec)
+
+mysql> select s.speaker_name,count(s.session_id) as count from sessions s join events e on e.event_id=s.event_id group by s.speaker_name having count>1 order by count desc;
+Empty set (19.830 sec)
+
+mysql> select e.event_id,e.title from events e join resources r on e.event_id=r.event_id where r.resource_url=false;
++----------+-------------------------------+
+| event_id | title                         |
++----------+-------------------------------+
+|        1 | tech innovators meetup        |
+|        2 | ai & ml conference            |
+|        3 | frontend development bootcamp |
++----------+-------------------------------+
+3 rows in set, 3 warnings (2.969 sec)
+
+mysql> select e.event_id,e.title from events e join resources r on e.event_id=r.event_id where r.resource_url=true;
+Empty set, 3 warnings (0.013 sec)
+
+mysql> select e.event_id,e.title from events e join resources r on e.event_id=r.event_id where r.event_id=null;
+Empty set (0.011 sec)
+
+mysql> select e.event_id,e.title,count(distinct r.registration_id) as total,avg(f.rating) as avg from events e join registrations r on e.event_id=r.event_id join feedback f on e.event_id=f.event_id where e.status='completed' group by e.event_id,e.title;
++----------+--------------------+-------+--------+
+| event_id | title              | total | avg    |
++----------+--------------------+-------+--------+
+|        2 | ai & ml conference |     1 | 4.5000 |
++----------+--------------------+-------+--------+
+1 row in set (12.442 sec)
+
+mysql> select u.user_id,u.full_name,count(distinct r.user_id) as attended,count(distinct f.feedback_id) as submitted from users u join registrations r on u.user_id=r.user_id join feedback f on u.user_id=f.user_id group by u.user_id,u.full_name;
++---------+-------------+----------+-----------+
+| user_id | full_name   | attended | submitted |
++---------+-------------+----------+-----------+
+|       2 | bob smith   |        1 |         1 |
+|       3 | charlie lee |        1 |         1 |
+|       4 | diana king  |        1 |         1 |
++---------+-------------+----------+-----------+
+3 rows in set (2.432 sec)
+
+mysql> select u.user_id,u.full_name,count(f.feedback_id) as count from users u join feedback f on u.user_id=f.user_id group by u.user_id,u.full_name order by count desc limit 5;
++---------+-------------+-------+
+| user_id | full_name   | count |
++---------+-------------+-------+
+|       2 | bob smith   |     1 |
+|       3 | charlie lee |     1 |
+|       4 | diana king  |     1 |
++---------+-------------+-------+
+3 rows in set (1.713 sec)
+
+mysql> r.user_id,r.event_id,count(*) as count from registrations r group by r.user_id,r.event_id having count>1;
+ERROR 1064 (42000): You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'r.user_id,r.event_id,count(*) as count from registrations r group by r.user_id,r' at line 1
+mysql> r.user_id,r.event_id,count(*) as count from registrations r group by r.user_id,r.event_id having count(*)>1;
+ERROR 1064 (42000): You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'r.user_id,r.event_id,count(*) as count from registrations r group by r.user_id,r' at line 1
+mysql> select r.user_id,r.event_id,count(*) as count from registrations r group by r.user_id,r.event_id having count(*)>1;
+Empty set (0.015 sec)
+
+mysql> select date_format(registration_date, '%Y-%m') as month,
+    ->        count(registration_id) as registrations
+    -> from registrations
+    -> where registration_date >= curdate() - interval 12 month
+    -> group by month
+    -> order by month;
++---------+---------------+
+| month   | registrations |
++---------+---------------+
+| 2025-06 |             2 |
++---------+---------------+
+1 row in set (2.253 sec)
+
+mysql> select e.event_id, e.title,
+    ->        avg(timestampdiff(minute, s.start_time, s.end_time)) as avg_duration
+    -> from events e
+    -> join sessions s on e.event_id = s.event_id
+    -> group by e.event_id, e.title;
++----------+-------------------------------+--------------+
+| event_id | title                         | avg_duration |
++----------+-------------------------------+--------------+
+|        1 | tech innovators meetup        |      60.0000 |
+|        2 | ai & ml conference            |      90.0000 |
+|        3 | frontend development bootcamp |     120.0000 |
++----------+-------------------------------+--------------+
+3 rows in set (1.277 sec)
+
+mysql> select e.event_id, e.title,
+    ->        avg(timestampdiff(minute, s.start_time, s.end_time)) as avg_duration
+    -> from events e
+    -> join sessions s on e.event_id = s.event_id
+    -> group by e.event_id, e.title;
++----------+-------------------------------+--------------+
+| event_id | title                         | avg_duration |
++----------+-------------------------------+--------------+
+|        1 | tech innovators meetup        |      60.0000 |
+|        2 | ai & ml conference            |      90.0000 |
+|        3 | frontend development bootcamp |     120.0000 |
++----------+-------------------------------+--------------+
+3 rows in set (0.016 sec)
+
+mysql> select e.event_id, e.title
+    -> from events e
+    -> left join sessions s on e.event_id = s.event_id
+    -> where s.event_id is null;
+Empty set (0.378 sec)
